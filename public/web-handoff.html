@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Continue to TrackInventory</title>
+</head>
+<body>
+  <main>
+    <h1>Continue to TrackInventory</h1>
+    <p id="status" role="status">Continue with the account from your TrackInventory app.</p>
+    <button id="continue" type="button" disabled>Continue to my account</button>
+    <p><a href="/sign-in">Sign in manually</a></p>
+  </main>
+  <script>
+    const code = window.location.hash.slice(1);
+    window.history.replaceState(null, "", window.location.pathname);
+    const status = document.getElementById("status");
+    const button = document.getElementById("continue");
+
+    if (/^[A-Fa-f0-9]{64}$/.test(code)) {
+      button.disabled = false;
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        status.textContent = "Opening your account…";
+        try {
+          const response = await fetch("https://api.trackinventory.in/api/WebHandoff/redeem", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "omit",
+            cache: "no-store",
+            body: JSON.stringify({ token: code }),
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!response.ok) throw new Error("Handoff rejected");
+
+          const { accessToken } = await response.json();
+          if (typeof accessToken !== "string" || !accessToken) {
+            throw new Error("Missing access token");
+          }
+
+          window.localStorage.setItem("smart-zone.auth", JSON.stringify({ token: accessToken, user: null }));
+          window.location.replace("/dashboard");
+        } catch {
+          status.textContent = "This link could not open your account. Return to the app for a new link or sign in manually.";
+        }
+      }, { once: true });
+    } else {
+      status.textContent = "Open Manage My Account in the TrackInventory app to get a new link.";
+    }
+  </script>
+</body>
+</html>
